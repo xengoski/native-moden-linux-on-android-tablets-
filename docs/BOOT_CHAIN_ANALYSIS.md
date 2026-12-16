@@ -87,3 +87,35 @@ To achieve this without U-Boot:
 4. **Root Filesystem Hand-off:** Command line arguments (`root=PARTUUID=... rw rootwait`) were directed to an external high-speed MicroSD card partition or internal userdata (`/dev/mmcblk0p56`).
 
 Despite matching the boot image header version 2 and memory offsets to the microsecond of the stock image, execution encountered severe hardware bring-up roadblocks at the kernel stage.
+
+---
+
+## 4. Verified Recovery-Slot Dual-Boot Flow (Mainline Linux 7.1)
+
+Subsequent bring-up resolved the early boot blockers without replacing Android's `boot` partition (`mmcblk0p40`) or modifying `userdata` (`mmcblk0p56`). The working bare-metal flow runs from the 64 MiB `recovery` partition (`mmcblk0p41`):
+
+```
+[ Power + Vol-Up (with USB) / reboot recovery ]
+      |
+      v
+[ Samsung SBoot / Unisoc LK (ABOOT) ]
+  - Verifies AVB 2.0 hash footer on recovery (64 MiB)
+  - Loads reloc.S + Image to 0x80080000
+  - Loads 200 KiB padded DTBO-wrapped DTB to 0x83f00000
+  - Merges clean_recovery_dtbo.img (board ID 0x1100)
+  - Loads BusyBox initramfs to 0xa0000000
+      |
+      v
+[ boot/reloc.S (4 KiB stub) ]
+  - Preserves x0-x3 (FDT pointer)
+  - Copies kernel Image to 0x80200000 (2 MiB aligned, < 0x81ff0000)
+  - Invalidates I-cache and branches to mainline Linux 7.1.0-rc1
+      |
+      v
+[ initramfs/init ]
+  - Zeroes first 2048 bytes of misc (/dev/mmcblk0p8) so normal reboots return to Android
+  - Polls and mounts MicroSD Arch Linux ARM rootfs (/dev/mmcblk1p2)
+  - Seeds usb0 static IP (10.15.19.82/24) and switches root to /usr/lib/systemd/systemd
+```
+
+Because `misc` is cleared on every Linux boot and `boot` is never touched, a plain power-on always boots stock Android 14 while holding `Power + Vol-Up` (or running `reboot recovery`) boots bare-metal mainline Linux.
