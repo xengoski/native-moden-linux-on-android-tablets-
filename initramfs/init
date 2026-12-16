@@ -1,0 +1,168 @@
+#!/bin/busybox sh
+# Galaxy Tab A8 10.5 (SM-X205 / UMS512) Mainline Linux Dual-Boot Init
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+B=/bin/busybox
+
+$B mount -t proc proc /proc
+$B mount -t sysfs sys /sys
+$B mount -t devtmpfs dev /dev
+$B mkdir -p /dev/pts /dev/shm /tmp /run /mnt_part /newroot
+$B mount -t devpts devpts /dev/pts 2>/dev/null || true
+
+log() {
+    echo "$*" > /dev/tty0 2>/dev/null || true
+}
+
+show_banner() {
+    cat <<'BANNER' > /dev/tty0 2>/dev/null || true
+
+  ____       _                  _____     _         _     ___  
+ / ___| __ _| | __ ___  ___   |_   _|_ _| |__     / \   ( _ ) 
+| |  _ / _` | |/ _` \ \/ / | | | | |/ _` | '_ \   / _ \  / _ \ 
+| |_| | (_| | | (_| |>  <| |_| | | | (_| | |_) | / ___ \| (_) |
+ \____|\__,_|_|\__,_/_/\_\\__, | |_|\__,_|_.__/ /_/   \_\___/ 
+                          |___/                                
+
+[*] Samsung Galaxy Tab A8 LTE (SM-X205 / Unisoc T618 UMS512)
+[*] Kernel: Upstream Mainline Linux 7.1.0-rc1
+[*] Dual-Boot Slot: MicroSD (Arch Linux ARM)
+==================================================================
+BANNER
+}
+
+show_banner
+
+log "[*] Initramfs started: $($B uname -r) on $($B uname -m)"
+
+# Dual-boot safety: clear BCB flag in misc so subsequent reboots go straight to Android 14
+for misc_dev in /dev/mmcblk0p8 /dev/block/mmcblk0p8; do
+    if [ -b "$misc_dev" ]; then
+        $B dd if=/dev/zero of="$misc_dev" bs=2048 count=1 2>/dev/null || true
+        log "[+] Cleared misc BCB flag on $misc_dev"
+        break
+    fi
+done
+
+log "[*] Scanning for MicroSD storage (/dev/mmcblk1*)..."
+
+FOUND=""
+for i in $($B seq 1 30); do
+    for cand in /dev/mmcblk1p2 /dev/mmcblk1p1 /dev/mmcblk1; do
+        if [ -b "$cand" ]; then
+            FOUND="$cand"
+            log "[+] Detected MicroSD block node: $FOUND (poll ${i}*0.5s)"
+            break 2
+        fi
+    done
+    $B sleep 0.5
+done
+
+if [ -z "$FOUND" ]; then
+    log "[-] MicroSD card not detected! Block devices present:"
+    $B ls -la /dev/mmcblk* > /dev/tty0 2>&1 || true
+    log "[-] MMC1 / Regulator dmesg diagnostics:"
+    $B dmesg | $B grep -i -E "mmc1|71100000|vddsd|sc2730|regulator" | $B tail -n 20 > /dev/tty0 2>&1 || true
+fi
+
+if [ -n "$FOUND" ]; then
+    log "[+] Attempting to mount $FOUND to /mnt_part..."
+    if $B mount -o rw,noatime "$FOUND" /mnt_part 2>/dev/null || \
+       $B mount "$FOUND" /mnt_part 2>/dev/null; then
+        log "[+] Partition $FOUND mounted successfully!"
+
+        IMG_FILE=""
+        for candidate in /mnt_part/rootfs.img /mnt_part/arch.img /mnt_part/*.img; do
+            if [ -f "$candidate" ]; then
+                IMG_FILE="$candidate"
+                break
+            fi
+        done
+
+        if [ -n "$IMG_FILE" ]; then
+            log "[+] Found rootfs image: $IMG_FILE! Setting up loop device..."
+            LOOP_DEV=$($B losetup -f 2>/dev/null || echo "/dev/loop0")
+            $B losetup "$LOOP_DEV" "$IMG_FILE" 2>/dev/null || true
+            if $B mount -o rw,noatime "$LOOP_DEV" /newroot 2>/dev/null || \
+               $B mount -o rw,noatime "$IMG_FILE" /newroot 2>/dev/null; then
+                log "[+] Loop rootfs successfully mounted at /newroot!"
+            else
+                log "[-] Failed to mount $IMG_FILE via loop!"
+            fi
+        elif [ -x /mnt_part/usr/lib/systemd/systemd ] || [ -x /mnt_part/lib/systemd/systemd ] || [ -x /mnt_part/sbin/init ] || [ -x /mnt_part/bin/sh ]; then
+            log "[+] Partition contains root filesystem directly!"
+            $B mount --move /mnt_part /newroot
+        else
+            log "[-] Partition mounted. Directory listing of /mnt_part:"
+            $B ls -la /mnt_part > /dev/tty0 2>&1 || true
+        fi
+
+        # Check for init binary in /newroot
+        INIT_BIN=""
+        for init_cand in /usr/lib/systemd/systemd /lib/systemd/systemd /sbin/init /bin/sh; do
+            if [ -x "/newroot${init_cand}" ]; then
+                INIT_BIN="$init_cand"
+                break
+            fi
+        done
+
+        if [ -n "$INIT_BIN" ]; then
+            log "[+] Seeding tty1 autologin, USB networkd, and SSH key..."
+            $B mkdir -p /newroot/etc/systemd/system/getty@tty1.service.d
+            if [ -f /newroot/etc/systemd/system/getty@tty0.service.d/autologin.conf ]; then
+                $B cat /newroot/etc/systemd/system/getty@tty0.service.d/autologin.conf > /newroot/etc/systemd/system/getty@tty1.service.d/autologin.conf 2>/dev/null || true
+            else
+                $B cat <<'EOF' > /newroot/etc/systemd/system/getty@tty1.service.d/autologin.conf
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty -o '-p -f -- \\u' --noclear --autologin root %I $TERM
+EOF
+            fi
+
+            $B mkdir -p /newroot/etc/systemd/network
+            $B cat <<'EOF' > /newroot/etc/systemd/network/20-usb0.network
+[Match]
+Name=usb0 usb*
+
+[Network]
+Address=10.15.19.82/24
+ConfigureWithoutCarrier=yes
+EOF
+
+            $B mkdir -p /newroot/etc/ssh/sshd_config.d
+            $B cat <<'EOF' > /newroot/etc/ssh/sshd_config.d/00-usb-root.conf
+PermitRootLogin prohibit-password
+PubkeyAuthentication yes
+EOF
+
+            (
+                umask 077
+                $B mkdir -p /newroot/root/.ssh
+                PUBKEY="${GTA8_SSH_PUBKEY:-}"
+                if [ ! -f /newroot/root/.ssh/authorized_keys ] || ! $B grep -qF "$PUBKEY" /newroot/root/.ssh/authorized_keys 2>/dev/null; then
+                    $B echo "$PUBKEY" >> /newroot/root/.ssh/authorized_keys
+                fi
+            )
+            $B chmod 700 /newroot/root/.ssh 2>/dev/null || true
+            $B chmod 600 /newroot/root/.ssh/authorized_keys 2>/dev/null || true
+            $B sync
+
+            log "[+] Found $INIT_BIN! Switching root into Arch Linux ARM..."
+            $B mount --move /sys /newroot/sys 2>/dev/null || true
+            $B mount --move /proc /newroot/proc 2>/dev/null || true
+            $B mount --move /dev /newroot/dev 2>/dev/null || true
+            exec $B switch_root /newroot "$INIT_BIN"
+        else
+            log "[-] /newroot init binary check failed. Directory listing of /newroot:"
+            $B ls -la /newroot > /dev/tty0 2>&1 || true
+        fi
+    else
+        log "[-] Failed to mount partition $FOUND!"
+    fi
+fi
+
+log "[-] Dropping into emergency interactive shell on console (tty0)..."
+while true; do
+    $B setsid $B cttyhack $B sh -i </dev/tty0 >/dev/tty0 2>&1
+    $B sleep 1
+done
