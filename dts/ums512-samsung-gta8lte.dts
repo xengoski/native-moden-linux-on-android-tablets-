@@ -1,0 +1,765 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Device Tree for Samsung Galaxy Tab A8 LTE (SM-X205 / gta8lte)
+ *
+ * Unisoc Tiger T618 (UMS512) SoC
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/usb/pd.h>
+#include "ums512.dtsi"
+#include "sc2730.dtsi"
+
+/ {
+	model = "Samsung Galaxy Tab A8 LTE (SM-X205)";
+	compatible = "samsung,gta8lte", "samsung,gta8", "sprd,ums512";
+	sprd,sc-id = "ums512 1000 1000";
+
+	aliases {
+		serial0 = &uart0;
+		serial1 = &uart1;
+		mmc0 = &sdio3; /* eMMC Internal Storage */
+		mmc1 = &sdio0; /* MicroSD Card */
+		i2c0 = &i2c0;
+		i2c1 = &i2c1;
+		i2c2 = &i2c2;
+		i2c3 = &i2c3;
+		i2c4 = &i2c4;
+		i2c5 = &aon_i2c0;
+		spi0 = &spi0;
+		spi1 = &spi1;
+		spi2 = &spi2;
+		spi3 = &spi3;
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+		bootargs = "console=tty0 console=ttyS1,115200n8 clk_ignore_unused regulator_ignore_unused nokaslr consoleblank=0 mem_sleep_default=s2idle rw panic=0";
+
+		framebuffer: framebuffer@9e000000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0x9e000000 0x0 0x009e4000>;
+			width = <1200>;
+			height = <1920>;
+			stride = <(1200 * 4)>;
+			format = "a8r8g8b8";
+			status = "okay";
+		};
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0xfffff000>; /* 4 GB DRAM */
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		ddrbist_mem: ddrbist-mem@80000000 {
+			reg = <0x0 0x80000000 0x0 0x00001000>;
+			no-map;
+		};
+
+		sysdumpinfo_mem: sysdumpinfo-mem@80001000 {
+			reg = <0x0 0x80001000 0x0 0x00001000>;
+			no-map;
+		};
+
+		rebootescrow: rebootescrow@81ff0000 {
+			reg = <0x0 0x81ff0000 0x0 0x00010000>;
+			no-map;
+		};
+
+		audio_dma_region: audio@87500000 {
+			compatible = "shared-dma-pool";
+			reg = <0x0 0x87500000 0x0 0x00200000>;
+			no-map;
+		};
+
+		audio_dump_region: audio-dump@87700000 {
+			reg = <0x0 0x87700000 0x0 0x00080000>;
+			no-map;
+		};
+
+		audio_fixed_region: audio@87780000 {
+			reg = <0x0 0x87780000 0x0 0x00080000>;
+			no-map;
+		};
+
+		sipc_mem: sipc-mem@87800000 {
+			reg = <0x0 0x87800000 0x0 0x00800000>;
+			no-map;
+		};
+
+		sipc_pmsys_region: smem@88000000 {
+			compatible = "shared-dma-pool";
+			reg = <0x0 0x88000000 0x0 0x00040000>;
+			no-map;
+		};
+
+		pmsys_region: pmsys@88040000 {
+			reg = <0x0 0x88040000 0x0 0x002c0000>;
+			no-map;
+		};
+
+		sipc_ss_mem: sipc_ss-mem@88300000 {
+			reg = <0x0 0x88300000 0x0 0x00080000>;
+			no-map;
+		};
+
+		audiodsp_mem: audiodsp-mem@89000000 {
+			reg = <0x0 0x89000000 0x0 0x00600000>;
+			no-map;
+		};
+
+		cp_modem_mem: cp-modem@89600000 {
+			reg = <0x0 0x89600000 0x0 0x05500000>;
+			no-map;
+		};
+
+		sec_debug_mem: sec-debug@8f000000 {
+			reg = <0x0 0x8f000000 0x0 0x00b00000>; /* 11 MiB sec_dbg + sec_log + ss_plog */
+			no-map;
+		};
+
+		/* Split around bootloader-injected uboot_log-mem@92400000..92480000 */
+		iq_mem_lo: iq-mem-lo@90000000 {
+			reg = <0x0 0x90000000 0x0 0x02400000>;
+			no-map;
+		};
+
+		iq_mem_hi: iq-mem-hi@92480000 {
+			reg = <0x0 0x92480000 0x0 0x01b80000>;
+			no-map;
+		};
+
+		/* TrustZone Secure Monitor and Trusty OS - CRITICAL: must be no-map */
+		sml_mem: sml-mem@94000000 {
+			reg = <0x0 0x94000000 0x0 0x00040000>;
+			no-map;
+		};
+
+		tos_mem: tos-mem@94040000 {
+			reg = <0x0 0x94040000 0x0 0x05fc0000>;
+			no-map;
+		};
+
+		sh_mem: sh-mem@9a000000 {
+			reg = <0x0 0x9a000000 0x0 0x00100000>;
+			no-map;
+		};
+
+		framebuffer_region: framebuffer@9e000000 {
+			reg = <0x0 0x9e000000 0x0 0x009e4000>;
+			no-map;
+		};
+
+		ramoops_mem: ramoops@fff80000 {
+			compatible = "ramoops";
+			reg = <0x0 0xfff80000 0x0 0x00040000>;
+			record-size = <0x8000>;
+			console-size = <0x8000>;
+			pmsg-size = <0x8000>;
+			no-map;
+		};
+
+		debug_reserved: debug-mem@100000000 {
+			reg = <0x01 0x00 0x00 0x1000>;
+			no-map;
+		};
+
+		/*
+		 * Hardware TZASC / RAZ-WI protected DRAM hole: 0xe32ae000..0xebdff000
+		 * reads back 0x0 after L1/L2 eviction. Reserve 0xe3000000..0xf07fffff
+		 * (216 MiB) so System RAM, swiotlb, and CMA stay in verified DRAM.
+		 */
+		tz_carveout: tz-carveout@e3000000 {
+			reg = <0x0 0xe3000000 0x0 0x0d800000>;
+			no-map;
+		};
+
+		linux,cma {
+			compatible = "shared-dma-pool";
+			size = <0x0 0x0c000000>;
+			alloc-ranges = <0x0 0xa0000000 0x0 0x43000000>;
+			reusable;
+			linux,cma-default;
+		};
+	};
+
+	/* Fixed regulators for panel rails */
+	reg_avdd: regulator-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-avdd";
+		gpio = <&ap_gpio 139 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	reg_avee: regulator-avee {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-avee";
+		gpio = <&ap_gpio 138 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	/* Speaker amplifiers reset pin keeper */
+	amp_reset: regulator-amp-reset {
+		compatible = "regulator-fixed";
+		regulator-name = "amp-reset";
+		gpio = <&ap_gpio 51 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	/* Battery */
+	bat: battery {
+		compatible = "simple-battery";
+		charge-full-design-microamp-hours = <6804000>;
+		charge-term-current-microamp = <64000>;
+		constant-charge-voltage-max-microvolt = <4400000>;
+		constant-charge-current-max-microamp = <2000000>;
+		voltage-min-design-microvolt = <3456000>;
+		voltage-max-design-microvolt = <4400000>;
+		factory-internal-resistance-micro-ohms = <120000>;
+		ocv-capacity-celsius = <20>;
+		ocv-capacity-table-0 = <4354000 100>, <4293000 95>, <4236000 90>,
+				       <4180000 85>, <4126000 80>, <4075000 75>,
+				       <4027000 70>, <3985000 65>, <3942000 60>,
+				       <3887000 55>, <3854000 50>, <3830000 45>,
+				       <3811000 40>, <3796000 35>, <3782000 30>,
+				       <3765000 25>, <3746000 20>, <3722000 15>,
+				       <3693000 10>, <3681000 5>, <3300000 0>;
+	};
+
+	/* Native KMS on UMS512 DPU r4p0 (adopts bootloader-initialized DSI) */
+	display@20300000 {
+		compatible = "sprd,ums512-dpu-kms";
+		reg = <0x0 0x20300000 0x0 0x800>,
+		      <0x0 0x20300800 0x0 0x80>;
+		interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&apahb_gate CLK_DISPC_EB>,
+			 <&ap_clk CLK_DISPC0>,
+			 <&ap_clk CLK_DISPC0_DPI>,
+			 <&apahb_gate CLK_DSI_EB>;
+		clock-names = "core", "clk", "dpi", "dsi";
+		width-mm = <143>;
+		height-mm = <228>;
+		sprd,boot-framebuffer = <&framebuffer>;
+	};
+
+	/* Hardware Buttons */
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		key-power {
+			label = "Power";
+			linux,code = <KEY_POWER>;
+			gpios = <&pmic_eic 1 GPIO_ACTIVE_LOW>;
+			debounce-interval = <2>;
+			wakeup-source;
+		};
+
+		key-volumeup {
+			label = "Volume Up";
+			linux,code = <KEY_VOLUMEUP>;
+			gpios = <&ap_gpio 125 GPIO_ACTIVE_LOW>;
+			debounce-interval = <2>;
+			wakeup-source;
+		};
+
+		key-volumedown {
+			label = "Volume Down";
+			linux,code = <KEY_VOLUMEDOWN>;
+			gpios = <&pmic_eic 4 GPIO_ACTIVE_HIGH>;
+			debounce-interval = <2>;
+			wakeup-source;
+		};
+	};
+};
+
+&iommu_disp {
+	status = "disabled";
+};
+
+&disp {
+	status = "disabled";
+};
+
+&dpu {
+	status = "disabled";
+};
+
+&dsi {
+	status = "disabled";
+};
+
+&gpu {
+	mali-supply = <&vddgpu>;
+	assigned-clocks = <&pll2 CLK_GPLL>;
+	assigned-clock-rates = <850000000>;
+	operating-points-v2 = <&gpu_opp_table>;
+	status = "okay";
+};
+
+/ {
+	gpu_opp_table: opp-table-gpu {
+		compatible = "operating-points-v2";
+
+		opp-384000000 {
+			opp-hz = /bits/ 64 <384000000>;
+			opp-microvolt = <700000>;
+		};
+		opp-512000000 {
+			opp-hz = /bits/ 64 <512000000>;
+			opp-microvolt = <750000>;
+		};
+		opp-614400000 {
+			opp-hz = /bits/ 64 <614400000>;
+			opp-microvolt = <750000>;
+		};
+		opp-768000000 {
+			opp-hz = /bits/ 64 <768000000>;
+			opp-microvolt = <800000>;
+		};
+		opp-850000000 {
+			opp-hz = /bits/ 64 <850000000>;
+			opp-microvolt = <800000>;
+		};
+	};
+};
+
+&hsphy {
+	phy-supply = <&vddusb33>;
+	status = "okay";
+};
+
+&usb {
+	dr_mode = "peripheral";
+	status = "okay";
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&uart1 {
+	status = "okay";
+};
+
+/* MicroSD Card */
+&sdio0 {
+	vmmc-supply = <&vddsdcore>;
+	vqmmc-supply = <&vddsdio>;
+	clocks = <&ap_clk CLK_SDIO0_2X>,
+		 <&apapb_gate CLK_SDIO0_EB>,
+		 <&aonapb_gate CLK_SDIO0_2X_EN>;
+	clock-names = "sdio", "enable", "2x_enable";
+	bus-width = <4>;
+	broken-cd;
+	no-1-8-v;
+	no-sdio;
+	no-mmc;
+	cap-sd-highspeed;
+	sprd,phy-delay-legacy = <0x7f 0x1a 0x9a 0x9a>;
+	sprd,phy-delay-sd-highspeed = <0x7f 0x1a 0x9a 0x9a>;
+	status = "okay";
+};
+
+/* Wi-Fi SDIO (Marlin3 / SC2355) */
+&sdio1 {
+	clocks = <&ap_clk CLK_SDIO1_2X>,
+		 <&apapb_gate CLK_SDIO1_EB>,
+		 <&aonapb_gate CLK_SDIO1_2X_EN>;
+	clock-names = "sdio", "enable", "2x_enable";
+	bus-width = <4>;
+	no-sd;
+	no-mmc;
+	sd-uhs-sdr104;
+	sd-uhs-sdr50;
+	sprd,phy-delay-sd-uhs-sdr104 = <0x7f 0x7a 0x72 0x72>;
+	sprd,phy-delay-sd-uhs-sdr50 = <0x7f 0xf7 0xf5 0xf5>;
+	status = "okay";
+};
+
+/* eMMC Internal Storage */
+&sdio3 {
+	bus-width = <8>;
+	non-removable;
+	cap-mmc-hw-reset;
+	mmc-hs400-1_8v;
+	mmc-hs200-1_8v;
+	mmc-ddr-1_8v;
+	sprd,phy-delay-mmc-hs400 = <0x3f 0xdf 0x2f 0x2f>;
+	sprd,phy-delay-mmc-hs200 = <0x7f 0xde 0xd4 0xd4>;
+	sprd,phy-delay-mmc-ddr52 = <0x3e 0x37 0x24 0x24>;
+	sprd,phy-delay-mmc-highspeed = <0x60 0x30 0x30 0x30>;
+	status = "okay";
+};
+
+/* Touchscreen on SPI2 (HX83102E zero-flash via userspace firmware) */
+&spi2 {
+	status = "okay";
+
+	touchscreen@0 {
+		compatible = "himax,hx83102e", "himax,hx83102";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+		interrupt-parent = <&eic_async>;
+		interrupts = <0 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&ap_gpio 145 GPIO_ACTIVE_LOW>;
+		touchscreen-size-x = <1200>;
+		touchscreen-size-y = <1920>;
+	};
+};
+
+/* Quad SmartPA Audio Amplifiers on I2C3 */
+&i2c3 {
+	status = "okay";
+
+	aw88266_34: amplifier@34 {
+		compatible = "awinic,aw88266", "awinic,aw88261";
+		reg = <0x34>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "PA1";
+		reset-gpios = <&ap_gpio 51 GPIO_ACTIVE_LOW>;
+		awinic,audio-channel = <0>;
+	};
+
+	aw88266_35: amplifier@35 {
+		compatible = "awinic,aw88266", "awinic,aw88261";
+		reg = <0x35>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "PA2";
+		reset-gpios = <&ap_gpio 51 GPIO_ACTIVE_LOW>;
+		awinic,audio-channel = <1>;
+	};
+
+	aw88266_36: amplifier@36 {
+		compatible = "awinic,aw88266", "awinic,aw88261";
+		reg = <0x36>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "PA3";
+		reset-gpios = <&ap_gpio 51 GPIO_ACTIVE_LOW>;
+		awinic,audio-channel = <1>;
+	};
+
+	aw88266_37: amplifier@37 {
+		compatible = "awinic,aw88266", "awinic,aw88261";
+		reg = <0x37>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "PA4";
+		reset-gpios = <&ap_gpio 51 GPIO_ACTIVE_LOW>;
+		awinic,audio-channel = <0>;
+	};
+};
+
+&agdsp {
+	memory-region = <&audio_fixed_region>, <&audiodsp_mem>;
+	status = "okay";
+};
+
+&sprd_pcm {
+	memory-region = <&audio_dma_region>;
+	status = "okay";
+};
+
+&audio_routing {
+	memory-region = <&audio_dma_region>;
+	status = "okay";
+};
+
+&sound {
+	model = "gta8lte";
+	memory-region = <&audio_dma_region>;
+	widgets =
+		"Headphone", "Headphones",
+		"Speaker", "Speaker",
+		"Microphone", "Headset Mic",
+		"Microphone", "Int Mic",
+		"Microphone", "Aux Mic";
+	audio-routing =
+		"Headphones", "HPL_OUT",
+		"Headphones", "HPR_OUT",
+		"Speaker", "PA1 DAC Output",
+		"Speaker", "PA2 DAC Output",
+		"Speaker", "PA3 DAC Output",
+		"Speaker", "PA4 DAC Output",
+		"HPMIC_IN", "Headset Mic",
+		"MIC_IN", "Int Mic",
+		"MIC2_IN", "Aux Mic";
+	status = "okay";
+
+	iis0-dai-link {
+		link-name = "IIS0";
+		dai-format = "i2s";
+		frame-inversion;
+		sprd,fixed-fmt = <24>;
+
+		codec {
+			sound-dai = <&dig_codec 0>, <&sc2730_codec 0>;
+		};
+	};
+
+	iis1-dai-link {
+		link-name = "IIS1";
+		dai-format = "i2s";
+		frame-inversion;
+		sprd,fixed-fmt = <24>;
+
+		codec {
+			sound-dai = <&dig_codec 1>, <&sc2730_codec 1>;
+		};
+	};
+
+	mst-iis0-dai-link {
+		link-name = "MST_IIS0";
+		dai-format = "i2s";
+		sprd,fixed-fmt = <16>;
+
+		codec {
+			sound-dai = <&aw88266_34>,
+				    <&aw88266_35>,
+				    <&aw88266_36>,
+				    <&aw88266_37>;
+		};
+	};
+};
+
+/* PMIC Fuel Gauge & Codec */
+&sc2730_fgu {
+	monitored-battery = <&bat>;
+	sprd,calib-resistance-micro-ohms = <10000>;
+	status = "okay";
+};
+
+&sc2730_codec {
+	status = "okay";
+};
+
+&vddgpu {
+	regulator-always-on;
+	status = "okay";
+};
+
+&vddcore {
+	status = "okay";
+};
+
+&vddcpu {
+	status = "okay";
+};
+
+&vddusb33 {
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-boot-on;
+	regulator-always-on;
+	status = "okay";
+};
+
+&vddsdcore {
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <3300000>;
+	status = "okay";
+};
+
+&vddsdio {
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <3300000>;
+	status = "okay";
+};
+
+&aon_i2c0 {
+	status = "okay";
+	clock-frequency = <1000000>;
+
+	fan53555_dcdc: regulator@60 {
+		compatible = "fcs,fan53555";
+		reg = <0x60>;
+		regulator-name = "fan53555";
+		regulator-min-microvolt = <600000>;
+		regulator-max-microvolt = <1230000>;
+		regulator-ramp-delay = <64000>;
+		regulator-always-on;
+		fcs,suspend-voltage-selector = <1>;
+	};
+
+	cpudvfs-dcdc-cpu1@62 {
+		compatible = "sprd,cpudvfs-regulator-sharkl5pro";
+		reg = <0x62>;
+		dvfs-dcdc-i2c = <1>;
+	};
+};
+
+&dvfs_dcdc_cpu0_supply {
+	pmic-type-num = <0>;
+	slew-rate = <9375>;
+	top-dvfs-adi-state = <0x70 0 0xf>;
+	voltage-grade-num = <7>;
+	voltage-grade = <0 0xf0 0xf4 0 0x1ff>,
+			<1 0xf0 0xf4 9 0x1ff>,
+			<2 0x100 0xf4 18 0x1ff>,
+			<3 0x110 0xf8 0 0x1ff>,
+			<4 0x120 0xf8 9 0x1ff>,
+			<5 0x130 0xf8 18 0x1ff>,
+			<6 0x140 0xfc 0 0x1ff>;
+	voltage-up-delay = <50 0x58 0 0xffff 0x600>,
+			   <100 0x58 16 0xffff 0xa00>,
+			   <150 0x54 0 0xffff 0xf00>,
+			   <200 0x54 16 0xffff 0x1400>,
+			   <250 0x50 0 0xffff 0x1900>,
+			   <300 0x50 16 0xffff 0x1e00>,
+			   <350 0x110 0 0xffff 0x2300>;
+	voltage-down-delay = <50 0x64 0 0xffff 0x600>,
+			     <100 0x64 16 0xffff 0xa00>,
+			     <150 0x60 0 0xffff 0xf00>,
+			     <200 0x60 16 0xffff 0x1400>,
+			     <250 0x5c 0 0xffff 0x1900>,
+			     <300 0x5c 16 0xffff 0x1e00>,
+			     <350 0x114 0 0xffff 0x2300>;
+	tuning-latency-us = <0>;
+	chnl-in-i2c = <0>;
+};
+
+&dvfs_dcdc_cpu1_supply {
+	chnl-i2c-used;
+	third-pmic-used;
+	pmic-type-num = <2>;
+	slew-rate = <4000>;
+	supply-type-sel = <0x120 0 1>;
+	top-dvfs-adi-state = <0x9c 4 0xf>;
+	voltage-grade-num = <6>;
+	voltage-grade = <0 0x0f 0x12c 0 0x7f>,
+			<1 0x14 0x12c 7 0x7f>,
+			<2 0x19 0x12c 14 0x7f>,
+			<3 0x1e 0x12c 21 0x7f>,
+			<4 0x23 0x130 0 0x7f>,
+			<5 0x28 0x130 7 0x7f>;
+	voltage-up-delay = <50 0x84 0 0xffff 0x1600>,
+			   <100 0x84 16 0xffff 0x1a00>,
+			   <150 0x80 0 0xffff 0x1f00>,
+			   <200 0x80 16 0xffff 0x2400>,
+			   <250 0x7c 0 0xffff 0x2900>,
+			   <300 0x7c 16 0xffff 0x2e00>,
+			   <350 0x118 0 0xffff 0x3300>;
+	voltage-down-delay = <50 0x90 0 0xffff 0x600>,
+			     <100 0x90 16 0xffff 0xa00>,
+			     <150 0x8c 0 0xffff 0xf00>,
+			     <200 0x8c 16 0xffff 0x1400>,
+			     <250 0x88 0 0xffff 0x1900>,
+			     <300 0x88 16 0xffff 0x1e00>,
+			     <350 0x11c 0 0xffff 0x2300>;
+	tuning-latency-us = <0>;
+	chnl-in-i2c = <1>;
+};
+
+&{/soc} {
+	pmsys: remoteproc-pmsys {
+		compatible = "sprd,ums512-pmsys";
+		dma-ranges = <0x18000000 0x0 0x88000000 0x08000000>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		sprd,syscon-aon-apb = <&aon_apb_regs>;
+		memory-region = <&pmsys_region>;
+		firmware-name = "sprd/pm_sys.bin";
+
+		sipc {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			label = "pmsys";
+			mboxes = <&mailbox 1>, <&mailbox 6>;
+			memory-region = <&sipc_pmsys_region>;
+
+			channel@4 {
+				reg = <4>;
+				sprd,channel-type = "sbuf";
+				sprd,channel-name = "pm_shub";
+				#address-cells = <1>;
+				#size-cells = <1>;
+				sprd,num-buffers = <2>;
+				sprd,tx-buf-size = <0x180>;
+				sprd,rx-buf-size = <0xb00>;
+
+				rpmsg@0 {
+					compatible = "sprd,shub";
+					reg = <0>, <0>;
+					sprd,channel-name = "shub_main";
+				};
+
+				rpmsg@1 {
+					reg = <1>, <1>;
+					sprd,channel-name = "shub_nowakeup";
+				};
+			};
+
+			channel@5 {
+				reg = <5>;
+				sprd,channel-type = "sbuf";
+				sprd,channel-name = "pm_log";
+				#address-cells = <1>;
+				#size-cells = <1>;
+				sprd,num-buffers = <1>;
+				sprd,tx-buf-size = <0x0>;
+				sprd,rx-buf-size = <0x500>;
+
+				rpmsg@0 {
+					reg = <0>, <0>;
+					sprd,channel-name = "pm_log0";
+				};
+			};
+
+			channel@6 {
+				reg = <6>;
+				sprd,channel-type = "sbuf";
+				sprd,channel-name = "pm_ctl";
+				#address-cells = <1>;
+				#size-cells = <1>;
+				sprd,num-buffers = <1>;
+				sprd,tx-buf-size = <0x20>;
+				sprd,rx-buf-size = <0x40>;
+
+				rpmsg@0 {
+					reg = <0>, <0>;
+					sprd,channel-name = "pm_ctl0";
+				};
+			};
+		};
+	};
+
+	marlin3_wcn: sprd-marlin3 {
+		compatible = "sprd,marlin3";
+		avdd12-supply = <&vddwcn>;
+		avdd33-supply = <&vddwifipa>;
+		dcxo18-supply = <&vddsim2>;
+		clocks = <&aon_clk CLK_AUX0>, <&aonapb_gate CLK_AUX0_EB>;
+		clock-names = "aux0", "aux0_eb";
+		assigned-clocks = <&aon_clk CLK_AUX0>;
+		assigned-clock-parents = <&ext_32k>;
+		enable-gpios = <&ap_gpio 143 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&ap_gpio 95 GPIO_ACTIVE_HIGH>;
+		m2-wakeup-ap-gpios = <&ap_gpio 32 GPIO_ACTIVE_HIGH>;
+		m2-to-ap-irq-gpios = <&ap_gpio 94 GPIO_ACTIVE_HIGH>;
+		sdhci-name = <&sdio1>;
+		sprd,pmic-syscon = <&sc2730_pmic>;
+		/* REG_ANA_SLP_DCDC_PD_CTRL=0x1a4c, REG_ANA_LDO_XTL_EN10=0x1ac8, EN11=0x1acc */
+		avdd12-parent-bound-chip = <0x1a4c 0x0001 0x0 0x0001>;
+		avdd12-bound-wbreq = <0x1ac8 0x1000 0x0 0x1000>;
+		avdd33-bound-wbreq = <0x1acc 0x0004 0x0 0x0004>;
+		status = "okay";
+	};
+};
+
+#include "ums512-t618dvfs.dtsi"
