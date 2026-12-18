@@ -3,9 +3,18 @@
 *.img.lz4
 *.bin
 *.dtb
+*.dtb*
 *.dts.tmp
+*.reloc
+*.cpio
+*.cpio.gz
 out/
 boot_unpacked/
+v*_mods/
+
+# Signing keys
+*.pem
+*.key
 
 # Kernel build files
 *.o
