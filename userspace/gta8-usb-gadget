@@ -1,0 +1,80 @@
+#!/bin/bash
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)
+[ -z "$UDC" ] && exit 0
+
+modprobe libcomposite 2>/dev/null || true
+mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config 2>/dev/null || true
+
+G=/sys/kernel/config/usb_gadget/g1
+
+bind_configfs() {
+    for u in /sys/kernel/config/usb_gadget/*/UDC; do
+        [ -e "$u" ] && echo "" > "$u" 2>/dev/null || true
+    done
+    if grep -q '^g_cdc ' /proc/modules 2>/dev/null; then
+        modprobe -r g_cdc 2>/dev/null || true
+    fi
+
+    mkdir -p "$G/strings/0x409" "$G/configs/c.1/strings/0x409" 2>/dev/null || return 1
+    echo 0x1d6b > "$G/idVendor"
+    echo 0x0104 > "$G/idProduct"
+    echo 0x0200 > "$G/bcdUSB"
+    echo 0x0100 > "$G/bcdDevice"
+    echo 0xef   > "$G/bDeviceClass"
+    echo 0x02   > "$G/bDeviceSubClass"
+    echo 0x01   > "$G/bDeviceProtocol"
+    echo "gta8lte-linux" > "$G/strings/0x409/serialnumber"
+    echo "Samsung"       > "$G/strings/0x409/manufacturer"
+    echo "Galaxy Tab A8 (RNDIS+MTP)" > "$G/strings/0x409/product"
+    echo "RNDIS+ACM+MTP" > "$G/configs/c.1/strings/0x409/configuration"
+    echo 500 > "$G/configs/c.1/MaxPower"
+
+    mkdir -p "$G/functions/rndis.usb0"
+    echo 3e:f5:cb:2b:4d:15 > "$G/functions/rndis.usb0/dev_addr"
+    echo 8e:2a:de:61:8e:52 > "$G/functions/rndis.usb0/host_addr"
+    ln -sf "$G/functions/rndis.usb0" "$G/configs/c.1/"
+
+    mkdir -p "$G/functions/acm.usb0"
+    ln -sf "$G/functions/acm.usb0" "$G/configs/c.1/"
+
+    if mkdir -p "$G/functions/ffs.mtp" 2>/dev/null; then
+        mkdir -p /dev/ffs-mtp
+        if mountpoint -q /dev/ffs-mtp || mount -t functionfs mtp /dev/ffs-mtp 2>/dev/null; then
+            ln -sf "$G/functions/ffs.mtp" "$G/configs/c.1/"
+            if [ -x /usr/local/bin/umtprd ]; then
+                pkill -x umtprd 2>/dev/null || true
+                /usr/local/bin/umtprd >/var/log/umtprd.log 2>&1 &
+                for _i in $(seq 1 30); do
+                    [ -e /dev/ffs-mtp/ep1 ] && break
+                    sleep 0.1
+                done
+                [ -e /dev/ffs-mtp/ep1 ] || rm -f "$G/configs/c.1/ffs.mtp"
+            else
+                rm -f "$G/configs/c.1/ffs.mtp"
+            fi
+        fi
+    fi
+
+    echo "$UDC" > "$G/UDC" 2>/dev/null && return 0
+    rm -f "$G/configs/c.1/ffs.mtp"
+    echo "$UDC" > "$G/UDC" 2>/dev/null && return 0
+    return 1
+}
+
+if [ ! -d "$G" ] && [ -d /sys/kernel/config/usb_gadget ]; then
+    bind_configfs || modprobe g_cdc 2>/dev/null || true
+elif [ ! -e /sys/class/net/usb0 ]; then
+    modprobe g_cdc 2>/dev/null || true
+fi
+
+for _i in $(seq 1 20); do
+    [ -e /sys/class/net/usb0 ] && break
+    sleep 0.1
+done
+if [ -e /sys/class/net/usb0 ]; then
+    ip link set usb0 up 2>/dev/null || true
+    ip addr replace 10.15.19.82/24 dev usb0 2>/dev/null || true
+fi
