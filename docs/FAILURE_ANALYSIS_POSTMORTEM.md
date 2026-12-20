@@ -100,3 +100,14 @@ The bare-metal Manjaro ARM attempt demonstrated that:
 3. **The definitive blocker is board-level DTS support:** Mainline lacks display, touch, and PMIC drivers for the Tab A8, while vendor DTBs cannot be parsed by modern kernels.
 
 At this juncture, the bare-metal Linux installation attempt is concluded and documented as **failed** due to the requirement for custom board DTS engineering and hardware serial soldering.
+
+---
+
+## 6. Resolution Addendum (December 2026)
+
+The conclusions above reflect the state of the project after Trials 1 and 2 in September-November 2026. Subsequent work bypassed the blind bring-up boundary without hardware UART soldering:
+- Direct framebuffer beacons at `0x9e000000` and `no-map` `ramoops` at `0xfff80000` replaced the need for physical `ttyS1` wiring.
+- Pruning the kernel image below `rebootescrow@81ff0000`, adding the 2 MiB `boot/reloc.S` stub, replacing Samsung's `recovery_dtbo`, and writing a custom `ums512-samsung-gta8lte.dts` + DPU r4p0 KMS adoption driver resolved every blocker listed in Section 4.
+- Mainline Linux `7.1.0-rc1` now boots bare-metal into Arch Linux ARM + GNOME 51.2 Wayland + Panfrost from the `recovery` slot (`v51`).
+
+See `docs/BAREMETAL_BRINGUP.md` and `docs/LAST_SUCCESSFUL_BOOT.md` for the working architecture and verified boot state.
